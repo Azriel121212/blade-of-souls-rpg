@@ -320,7 +320,8 @@ let enemies = [];
 let particles = [];
 let floatingTexts = [];
 let loot = [];
-let bossSpawnedForLevel = 0;
+let nextBossLevel = 5;
+let spawnTimerId = null;
 let decorations = [];
 
 // --- ASSETS LOAD (Sesuai nama file dari user) ---
@@ -3114,8 +3115,9 @@ let player;
 function spawnEnemy() {
     if (isPlaying) {
         // Cek Boss Monster tiap level 5, 10, 15, dst
-        if (player.level > 0 && player.level % 5 === 0 && bossSpawnedForLevel !== player.level && !enemies.some(e => e.isBoss)) {
-            bossSpawnedForLevel = player.level;
+        if (player.level > 0 && player.level >= nextBossLevel && !enemies.some(e => e.isBoss)) {
+            const bossLevel = Math.floor(player.level / 5) * 5;
+            nextBossLevel = bossLevel + 5;
             // Spawn Boss dan bersihkan kroco
             enemies = enemies.filter(e => e.isBoss);
             let boss = new Enemy(canvas.width/2, -100, 'skeleton');
@@ -3124,15 +3126,15 @@ function spawnEnemy() {
             let bossName = "👹 ANCIENT TITAN";
             let bossBadge = "MINI-BOSS";
 
-            if (player.level % 25 === 0) {
+            if (bossLevel % 25 === 0) {
                 // APEX FLOOR OVERLORD
-                if (player.level === 25) {
+                if (bossLevel === 25) {
                     bossName = "💀 LORD MALAKOR, VOID TITAN";
                     bossBadge = "FLOOR 1 APEX OVERLORD";
-                } else if (player.level === 50) {
+                } else if (bossLevel === 50) {
                     bossName = "🔥 BARON IGNIS, FLAME WARDEN";
                     bossBadge = "FLOOR 2 APEX OVERLORD";
-                } else if (player.level === 75) {
+                } else if (bossLevel === 75) {
                     bossName = "👁️ KING OBLIVION, SOUL EATER";
                     bossBadge = "FLOOR 3 APEX OVERLORD";
                 } else {
@@ -3151,7 +3153,7 @@ function spawnEnemy() {
                     { name: "🌋 OBSIDIAN COLOSSUS", badge: "MAGMA BRUTE" },
                     { name: "🔥 HELLFIRE FIEND", badge: "INFERNAL SCOUT" }
                 ];
-                let sIdx = (Math.floor(player.level / 5) - 1) % subRoster.length;
+                let sIdx = (Math.floor(bossLevel / 5) - 1) % subRoster.length;
                 bossName = subRoster[sIdx].name;
                 bossBadge = subRoster[sIdx].badge;
             }
@@ -3191,8 +3193,11 @@ function spawnEnemy() {
         }
     }
     
-    // Timer interval spawn musuh yang seimbang
-    setTimeout(spawnEnemy, Math.max(700, 1500 - player.level * 40));
+    // Timer interval spawn musuh yang seimbang. Satu rantai saja, dan berhenti saat game tidak jalan.
+    spawnTimerId = null;
+    if (isPlaying) {
+        spawnTimerId = setTimeout(spawnEnemy, Math.max(700, 1500 - player.level * 40));
+    }
 }
 
 function updateUI() {
@@ -3376,13 +3381,17 @@ function startGame() {
     isPlaying = true;
     menuScreen.classList.add('hidden');
     updateUI();
-    
+
+    // Reset status boss dan pastikan hanya ada satu rantai timer spawn
+    nextBossLevel = 5;
+    if (spawnTimerId !== null) { clearTimeout(spawnTimerId); spawnTimerId = null; }
     spawnEnemy();
     animationId = requestAnimationFrame(gameLoop);
 }
 
 function gameOver() {
     isPlaying = false;
+    if (spawnTimerId !== null) { clearTimeout(spawnTimerId); spawnTimerId = null; }
     isGamePaused = false;
     const pauseModal = document.getElementById('pause-modal');
     if (pauseModal) { pauseModal.classList.remove('flex'); pauseModal.classList.add('hidden'); }
