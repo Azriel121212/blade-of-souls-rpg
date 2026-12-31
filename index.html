@@ -2571,6 +2571,7 @@ class Enemy {
         this.isEnraged = false;
         this.burnTimer = 0;
         this.burnLevel = 1;
+        this.isDead = false;
         this.chillTimer = 0;
         this.chillLevel = 1;
     }
@@ -2811,6 +2812,7 @@ class Enemy {
     }
 
     takeDamage(amount) {
+        if (this.isDead) return; // musuh yang sudah mati tidak menerima damage lagi
         if (this.isBoss && this.bossState === 'die') return; // kebal pas mati
         
         // 2x Critical Damage saat Boss Staggered!
@@ -2834,6 +2836,8 @@ class Enemy {
     }
 
     finishDie() {
+        if (this.isDead) return; // cegah rantai ledakan memanggil finishDie berulang
+        this.isDead = true;
         // Kill Streak Momentum XP Bonus (rebalanced & capped at 1.4x)
         player.killStreak++;
         player.streakTimer = 180; // 3 detik window streak
@@ -2855,8 +2859,8 @@ class Enemy {
             playSound('shatter');
             floatingTexts.push(new FloatingText(this.x, this.y - 30, "💥 MOLTEN BURST!", "#ff3300", 16));
             for (let p = 0; p < 16; p++) particles.push(new Particle(this.x, this.y, '#ff3300'));
-            enemies.forEach(other => {
-                if (other !== this && Math.hypot(other.x - this.x, other.y - this.y) < 110) {
+            [...enemies].forEach(other => {
+                if (other !== this && !other.isDead && Math.hypot(other.x - this.x, other.y - this.y) < 110) {
                     other.takeDamage(25);
                     other.burnTimer = Math.max(other.burnTimer || 0, 180);
                     other.burnLevel = 3;
